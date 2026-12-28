@@ -8,3 +8,10 @@
 !/Start.cmd
 !/requirements-optional.txt
 
+!/organize.py
+!/explorer.py
+!/test_organize.py
+!/Launcher.cs
+!/build.py
+!/EchemLab.ico
+!/logo48.png

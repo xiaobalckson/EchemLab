@@ -114,9 +114,9 @@ class Lab:
     def set(self,k,v):
         with self.db:
             self.db.execute('REPLACE INTO cfg VALUES(?,?)',(k,v))
-    def records(self):
+    def records(self,kind="record"):
         return [dict(json.loads(b),rev=h) for h,b in self.db.execute(
-            'SELECT h,body FROM rev WHERE NOT EXISTS(SELECT 1 FROM parent WHERE p=h) ORDER BY rowid DESC')]
+            'SELECT h,body FROM rev WHERE NOT EXISTS(SELECT 1 FROM parent WHERE p=h) ORDER BY rowid DESC') if json.loads(b).get('kind','record')==kind]
     def put(self,b):
         h=digest(b)
         r=json.loads(b)
@@ -127,6 +127,8 @@ class Lab:
     def save(self,r,parents=None):
         r=r.copy()
         old=r.pop('rev',None)
+        if old and 'import_day' not in r and r.get('kind')!='folder':
+            r['import_day']=time.strftime('%Y-%m-%d',time.localtime(r['updated']/1e9))
         r.update(parents=parents if parents is not None else ([old] if old else []),
                  updated=time.time_ns())
         return self.put(pack(r))
@@ -150,7 +152,7 @@ class Lab:
         if 'txt' not in r:
             raise ValueError('仅 BIN，等待配套 TXT')
         return parse(self.read(r['txt']))
-    def ingest(self,path,project,batch=''):
+    def ingest(self,path,project,batch='',group=''):
         p=Path(path)
         ext=p.suffix.lower()[1:]
         if ext not in ('txt','bin'):
@@ -171,7 +173,7 @@ class Lab:
         c=re.search(r'(\d+(?:\.\d+)?)\s*mM',p.stem)
         r=matches[0] if len(matches)==1 and len(recs)==1 else dict(
             id=uuid.uuid4().hex,name=p.stem,folder=folder,project=project,batch=batch,
-            note='',conc='',hint=c[1] if c else '',method='BIN',date='')
+            group=group,import_day=time.strftime('%Y-%m-%d'),note='',conc='',hint=c[1] if c else '',method='BIN',date='')
         self.blob(h,data)
         r.update({ext:h,ext+'name':p.name})
         if d:
