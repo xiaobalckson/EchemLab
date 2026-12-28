@@ -9,6 +9,7 @@ from datetime import datetime
 from collections import Counter
 from lab import Lab, xy, summary, fit, export_csv
 import connect
+import filedrop
 
 HOME=Path(os.getenv('ECHEMLAB_HOME',Path(__file__).resolve().parent.parent/'EchemLabData'))
 import design as ui
@@ -67,13 +68,21 @@ class App(Explorer,tk.Tk):
         self.header,self.table,self.analysis,self.history=[textview(t) for t in tabs[2:]]
         self.bind('<Control-s>',lambda e:self.save())
         self.refresh()
-        self.after(500,self.tick)
+        self.tick_id=self.after(500,self.tick)
+        try:
+            self.dropper=filedrop.WindowDrop(self,self.external_drop)
+        except (OSError,AttributeError):
+            self.dropper=None
+            self.statebar.set('系统拖放不可用，请使用右上角的导入数据')
 
     def exit(self):
         if self.busy and not msg.askyesno('任务进行中','退出并中断当前后台任务？'):
             return
         if self.dirty() and not msg.askyesno('未保存','放弃当前未保存的修改？'):
             return
+        self.after_cancel(self.tick_id)
+        if self.dropper:
+            self.dropper.close()
         self.lab.db.close()
         self.destroy()
 
@@ -227,23 +236,58 @@ class App(Explorer,tk.Tk):
         self.refresh(key)
         self.statebar.set('已保存本地版本')
 
-    def ingest(self,paths,monitored=False):
+    def external_drop(self,paths,x,y):
+        if self.dirty():
+            msg.showwarning('暂未导入','请先按 Ctrl+S 保存当前实验备注，再拖入数据。',parent=self)
+            return
+        target=self.location if self.location in self.fs else ''
+        if self.winfo_containing(x,y)==self.nav:
+            item=self.nav.identify_row(y-self.nav.winfo_rooty())
+            target=item if item in self.fs else ''
+        is_folder=any(Path(p).is_dir() for p in paths if not str(p).startswith(chr(92)*2))
+        files,skipped,errors=filedrop.collect(paths,[HOME])
+        if not files:
+            msg.showwarning('没有可导入的文件','请拖入本地 CHI TXT、BIN 或含有这些文件的目录。'
+                            +'\n'+'\n'.join(errors[:5]),parent=self)
+            return
+        where=self.breadcrumb(target) if target else '未分类'
+        if is_folder or len(files)>50:
+            if not msg.askokcancel('批量导入',f'共 {len(files)} 个 TXT / BIN 文件，含子目录。\n'
+                 f'归入：{where}\n项目：{self.project.get()}\n'
+                 f'忽略 {skipped} 项。导入后按实验日期整理，保留原件。'
+                 + ('\n自动同步已开启，数据将发送至已配置的同步位置。' if self.lab.get('auto') else ''),
+                 parent=self):
+                return
+        if self.search.get():
+            self.search.set('')
+        errors.extend(self.ingest(files,target=target))
+        self.statebar.set(self.statebar.get()+f'  ·  忽略 {skipped} 项')
+        if errors:
+            msg.showwarning('部分文件未导入','\n'.join(errors[:12]),parent=self)
+
+    def ingest(self,paths,monitored=False,target=None):
         errors=[]
         new=[]
+        if target is None:
+            target=self.location if self.location in self.fs and not monitored else ''
         project=self.project.get().strip() or '我的课题'
         batch=self.batch.get()
         self.lab.set('project',project)
         self.lab.set('batch',batch)
         for p in paths:
             try:
-                h=self.lab.ingest(p,project,batch,self.location if self.location in self.fs and not monitored else '')
+                h=self.lab.ingest(p,project,batch,target)
                 if h:
                     new.append(h)
             except Exception as exc:
                 errors.append(f'{Path(p).name} · {exc}')
         if new:
-            if not monitored and self.location not in self.fs:
-                self.location='all'
+            if not monitored:
+                if target!=self.location:
+                    self.trail.append(self.location)
+                self.location=target or 'all'
+            if self.lab.get('auto'):
+                self.nextsync=min(self.nextsync,time.time()+15)
             self.refresh(new[-1])
         self.statebar.set(f'归档 {len(new)} 个文件，跳过 {len(paths)-len(new)-len(errors)} 个重复文件，失败 {len(errors)} 个')
         return errors
@@ -267,7 +311,7 @@ class App(Explorer,tk.Tk):
         self.refresh()
 
     def tick(self):
-        self.after(2000,self.tick)
+        self.tick_id=self.after(2000,self.tick)
         while not self.tasks.empty():
             callback,result,error=self.tasks.get()
             self.busy=False
@@ -466,7 +510,7 @@ if __name__=='__main__':
     app=App()
     if os.environ.get('ECHEMLAB_SMOKE'):
         app.update()
-        Path(os.environ['ECHEMLAB_SMOKE']).write_text('ready '+str(len(app.byid))+' dpi='+str(ui.SCALE)+' font='+ui.FONT+' width='+str(app.winfo_screenwidth()),encoding='utf8')
+        Path(os.environ['ECHEMLAB_SMOKE']).write_text('ready '+str(len(app.byid))+' dpi='+str(ui.SCALE)+' font='+ui.FONT+' width='+str(app.winfo_screenwidth())+' drag='+str(bool(app.dropper and app.dropper.hwnd)),encoding='utf8')
         app.exit()
     else:
         app.mainloop()

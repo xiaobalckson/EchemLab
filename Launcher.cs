@@ -6,7 +6,7 @@ using System.Reflection;
 using System.Windows.Forms;
 [assembly:AssemblyTitle("EchemLab")]
 [assembly:AssemblyProduct("EchemLab")]
-[assembly:AssemblyVersion("0.3.0.0")]
+[assembly:AssemblyVersion("0.4.0.0")]
 class EchemLab {
     [STAThread]
     static int Main(){

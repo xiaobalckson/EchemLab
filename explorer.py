@@ -38,7 +38,7 @@ class Explorer:
         btn(top,'立即同步',self.sync,right=True)
         row(self,'#e2e6f1',height=1)
         footer=row(self,BG,side='bottom',padx=17,pady=4)
-        label(footer,'v0.3    ·    本地优先',9,BG,MUTE).pack(side='right')
+        label(footer,'v0.4    ·    本地优先',9,BG,MUTE).pack(side='right')
         label(footer,'',9,BG,MUTE,textvariable=self.statebar,anchor='w').pack(fill='x')
         side=tk.Frame(self,bg=SIDE,width=px(220))
         side.pack(side='left',fill='y')
@@ -93,7 +93,7 @@ class Explorer:
             self.tree.column(k,width=px(w),minwidth=px(58),stretch=True,anchor='w')
         ui.scrollbar(upper,self.tree)
         self.tree.pack(fill='both',expand=True,padx=(px(10),px(10)))
-        self.emptylist=label(self.tree,'还没有实验记录   ·   点击右上角「导入数据」开始',10,WHITE,MUTE)
+        self.emptylist=label(self.tree,'拖入 TXT、BIN 或实验文件夹，也可以点击「导入数据」',10,WHITE,MUTE)
         self.tree.tag_configure('alt',background='#fafbff')
         self.tree.bind('<<TreeviewSelect>>',self.show)
         self.tree.bind('<Button-3>',self.item_menu)
@@ -391,7 +391,7 @@ class Explorer:
         self.count.config(text=f'{len(rows)} 项')
         self.emptylist.place_forget()
         if not rows:
-            hint='没有匹配的记录' if self.search.get() else ('当前文件夹为空' if recs else '还没有实验记录   ·   点击右上角「导入数据」开始')
+            hint='没有匹配的记录' if self.search.get() else ('拖入 TXT 或 BIN 归档到当前文件夹' if recs else '拖入 TXT、BIN 或实验文件夹，也可以点击「导入数据」')
             self.emptylist.config(text=hint)
             self.emptylist.place(relx=.5,rely=.63,anchor='center')
 

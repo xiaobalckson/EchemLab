@@ -10,7 +10,7 @@ os.chdir(root)
 python=Path(sys.base_prefix)
 csc=Path(os.environ['WINDIR'])/'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
 with zipfile.ZipFile('.payload.zip','w',compression=zipfile.ZIP_DEFLATED,compresslevel=3) as z:
-    for file in ('app.py','design.py','organize.py','explorer.py','lab.py','connect.py','EchemLab.ico','logo48.png'):
+    for file in ('app.py','filedrop.py','design.py','organize.py','explorer.py','lab.py','connect.py','EchemLab.ico','logo48.png'):
         z.write(file)
     for pattern in ('pythonw.exe','python*.dll','vcruntime*.dll','LICENSE.txt',
                     'DLLs/*','Lib/**/*.py','tcl/tcl8*/**/*','tcl/tk8*/**/*'):
