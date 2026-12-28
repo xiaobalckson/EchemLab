@@ -11,28 +11,7 @@ from lab import Lab, xy, summary, fit, export_csv
 import connect
 
 HOME=Path(os.getenv('ECHEMLAB_HOME',Path(__file__).resolve().parent.parent/'EchemLabData'))
-NAVY='#152e43'
-GREEN='#007d76'
-BG='#f1f5f8'
-INK='#19364b'
-GRAY='#60788c'
-WHITE='#ffffff'
-FONT='Microsoft YaHei UI'
-
-def label(parent,text,size=10,bg=WHITE,fg=INK,bold=False,**kw):
-    return tk.Label(parent,text=text,font=(FONT,size,'bold' if bold else 'normal'),bg=bg,fg=fg,**kw)
-
-def btn(p,text,cmd,primary=False):
-    b=tk.Button(p,text=text,command=cmd,font=(FONT,10),relief='flat',cursor='hand2',
-        padx=12,pady=6,bd=0,bg=GREEN if primary else '#e6eff3',fg=WHITE if primary else NAVY,
-        activebackground='#b9ded9')
-    b.pack(side='left',padx=(0,6))
-    return b
-
-def row(p,bg=WHITE,**kw):
-    a=tk.Frame(p,bg=bg)
-    a.pack(fill='x',**kw)
-    return a
+from explorer import Explorer, label, row, btn, ACC as GREEN, INK, MUTE as GRAY, BG, WHITE, FONT
 
 def textview(p):
     a=tk.Text(p,relief='flat',wrap='word',font=(FONT,10),padx=14,pady=10,fg=INK,undo=True,height=5)
@@ -45,12 +24,12 @@ def replace(w,s):
     w.insert('1.0',s)
     w.configure(state='disabled')
 
-class App(tk.Tk):
+class App(Explorer,tk.Tk):
     def __init__(self):
         super().__init__()
         self.title('EchemLab   /   电化学实验室')
-        self.geometry('1270x810')
-        self.minsize(1060,690)
+        self.geometry(f'{min(1440,self.winfo_screenwidth()-32)}x{min(925,self.winfo_screenheight()-85)}')
+        self.minsize(1020,650)
         self.configure(bg=BG)
         self.lab=Lab(HOME)
         self.tasks=queue.Queue()
@@ -64,87 +43,23 @@ class App(tk.Tk):
         self.statebar=tk.StringVar(value=f'本地数据仓库   {HOME}')
         self.nextsync=time.time()+60
         self.protocol('WM_DELETE_WINDOW',self.exit)
-        style=ttk.Style(self)
-        style.theme_use('clam')
-        style.configure('.',font=(FONT,10))
-        style.configure('Treeview',rowheight=36,background=WHITE,fieldbackground=WHITE,
-                        foreground=INK,borderwidth=0)
-        style.configure('Treeview.Heading',background='#e7eff4',foreground=GRAY,relief='flat',padding=6)
-        style.map('Treeview',background=[('selected','#ceede9')],foreground=[('selected','#005c56')])
-        style.configure('TNotebook',borderwidth=0,background=BG)
-        style.configure('TNotebook.Tab',padding=(13,7),background=BG)
-        style.map('TNotebook.Tab',background=[('selected',WHITE)],foreground=[('selected',GREEN)])
-        top=row(self,NAVY)
-        label(top,'  ∿   EchemLab',18,NAVY,WHITE,True).pack(side='left',padx=14,pady=12)
-        label(top,'个人实验室     /     CHI 工作站',10,NAVY,'#abd3dd').pack(side='left')
-        self.status=label(top,'',10,NAVY,'#85e2cc')
-        self.status.pack(side='right',padx=22)
-        bar=row(self,BG,padx=16,pady=12)
-        for title,var in [('导入项目',self.project),('批次',self.batch)]:
-            label(bar,title,10,BG).pack(side='left',padx=6)
-            ttk.Entry(bar,width=15,textvariable=var).pack(side='left',padx=(0,12),ipady=4)
-        btn(bar,'＋ 导入文件',self.import_files,True)
-        btn(bar,'监控目录',self.watch)
-        btn(bar,'同步设置',self.settings)
-        btn(bar,'立即同步',self.sync)
-        btn(bar,'备份',self.backup)
-        btn(bar,'数据目录',lambda:os.startfile(HOME))
-        label(self,'',9,BG,GRAY,textvariable=self.statebar,anchor='w').pack(side='bottom',fill='x',padx=18,pady=7)
-        side=tk.Frame(self,bg=WHITE,width=336)
-        side.pack(side='left',fill='y',padx=(16,10))
-        side.pack_propagate(False)
-        self.count=label(side,'实验记录',13,WHITE,INK,True)
-        self.count.pack(anchor='w',padx=15,pady=12)
-        label(side,'搜索名称、项目、方法或备注',9,WHITE,GRAY).pack(anchor='w',padx=15)
-        ttk.Entry(side,textvariable=self.search).pack(fill='x',padx=15,pady=8,ipady=5)
-        self.search.trace_add('write',lambda *_: self.refresh())
-        label(side,'Ctrl 多选叠图  ·  ⇄ 表示并行版本',9,WHITE,GRAY).pack(side='bottom',pady=10)
-        self.tree=ttk.Treeview(side,show='headings',columns=('method','name'),selectmode='extended')
-        for key,name,w in [('method','方法',65),('name','实验 / 批次',245)]:
-            self.tree.heading(key,text=name)
-            self.tree.column(key,width=w,stretch=key=='name')
-        scroll=ttk.Scrollbar(side,command=self.tree.yview)
-        scroll.pack(side='right',fill='y')
-        self.tree.config(yscrollcommand=scroll.set)
-        self.tree.pack(fill='both',expand=True)
-        self.tree.bind('<<TreeviewSelect>>',self.show)
-        main=tk.Frame(self,bg=BG)
-        main.pack(fill='both',expand=True,padx=(0,16))
-        card=row(main)
-        self.name=label(card,'',14,WHITE,INK,True,anchor='w')
-        self.name.pack(fill='x',padx=15,pady=(12,2))
-        self.meta=label(card,'',9,WHITE,GRAY,anchor='w')
-        self.meta.pack(fill='x',padx=15,pady=(0,10))
-        bar=row(main,BG,pady=9)
-        for name,fn in [('发送至 Origin',self.origin),('导出 CSV',self.csv),('标准曲线',self.fit),
-                        ('实验报告',self.report),('GPT 分析',self.ai),('取出原件',self.raw)]:
-            btn(bar,name,fn,name=='发送至 Origin')
-        self.nb=ttk.Notebook(main)
-        self.nb.pack(fill='both',expand=True)
-        tabs=[]
-        for t in ('曲线预览','实验记录','工作站参数','采样数据','分析结果','历史版本'):
-            tab=tk.Frame(self.nb,bg=WHITE)
-            self.nb.add(tab,text=t)
-            tabs.append(tab)
-        self.stats=label(tabs[0],'',10,WHITE,GREEN,justify='left',anchor='w')
-        self.stats.pack(fill='x',padx=16,pady=8)
-        self.canvas=tk.Canvas(tabs[0],bg=WHITE,highlightthickness=0)
-        self.canvas.pack(fill='both',expand=True)
-        self.canvas.bind('<Configure>',self.draw)
-        self.canvas.bind('<Motion>',self.hover)
+        tabs=self.layout()
         self.fields={}
+        form=row(tabs[1],padx=8,pady=(8,0))
         for key,t in [('project','项目'),('batch','批次 / 电极'),('conc','已确认浓度 (mM)')]:
-            f=row(tabs[1],padx=14,pady=6)
-            label(f,t,width=18,anchor='w').pack(side='left')
+            f=tk.Frame(form,bg=WHITE)
+            f.pack(side='left',expand=True,fill='x',padx=4)
+            label(f,t,9,WHITE,GRAY,anchor='w').pack(fill='x')
             self.fields[key]=tk.StringVar()
-            ttk.Entry(f,textvariable=self.fields[key]).pack(side='left',ipady=4,fill='x',expand=True)
-        self.hint=label(tabs[1],'',9,WHITE,GRAY)
-        self.hint.pack(anchor='w',padx=14)
-        label(tabs[1],'实验条件、过程、异常与下一步计划',10,WHITE,INK,True).pack(anchor='w',padx=14,pady=6)
-        self.note=textview(tabs[1])
-        f=row(tabs[1],padx=14,pady=12)
+            ttk.Entry(f,width=10,textvariable=self.fields[key]).pack(fill='x')
+        f=row(tabs[1],side='bottom',padx=8,pady=4)
         btn(f,'保存版本  Ctrl+S',self.save,True)
         btn(f,'合并并行版本',lambda:self.save(True))
+        self.hint=label(f,'',9,WHITE,GRAY)
+        self.hint.pack(side='right',padx=4)
+        label(tabs[1],'实验备注',9,WHITE,GRAY).pack(anchor='w',padx=12,pady=(4,0))
+        self.note=textview(tabs[1])
+        self.note.config(bg='#f6f8ff',pady=3)
         self.header,self.table,self.analysis,self.history=[textview(t) for t in tabs[2:]]
         self.bind('<Control-s>',lambda e:self.save())
         self.refresh()
@@ -169,15 +84,11 @@ class App(tk.Tk):
         keep=self.tree.selection()
         self.tree.delete(*self.tree.get_children())
         recs=self.lab.records()
-        self.status.config(text=('●  监控中    ' if self.lab.get('watch') else '●  本地就绪    ')+
+        self.status.config(text=self.project.get()[:14]+'    ·    '+('●  监控中    ' if self.lab.get('watch') else '●  本地就绪    ')+
             ('自动同步' if self.lab.get('auto') else '手动同步'))
-        self.byid={r['rev']:r for r in recs}
-        counts=Counter(r['id'] for r in recs)
-        for h,r in self.byid.items():
-            if self.search.get().casefold() in ' '.join(str(r[k]) for k in ('project','batch','name','note','method')).casefold():
-                self.tree.insert('','end',iid=h,values=(r['method'],('⇄ ' if counts[r['id']]>1 else '')+r['name']+'  '+r['batch']))
+        self.populate(recs)
         ids=self.tree.get_children()
-        self.count.config(text=f'实验记录    {len(ids)}')
+
         chosen=[first] if first in ids else [h for h in keep if h in ids] or list(ids[:1])
         self.tree.selection_set(chosen)
         if chosen:
@@ -202,8 +113,9 @@ class App(tk.Tk):
         for w in (self.header,self.table,self.analysis,self.history):
             replace(w,'')
         self.name.config(text=r['name'] if r else '开始第一组实验')
-        self.meta.config(text=f"{r['project']}  /  {r['batch'] or '未分批'}    ·    {r['date']}    ·    {len(ids)} 项选中" if r else '选择导入项目，导入 CHI TXT 和配套 BIN，或开启目录监控。')
-        self.stats.config(text='')
+        folder=self.labels.get(r.get('group'),'未分类') if r else ''
+        self.meta.config(text=f"{folder}    /    {r['project']}  /  {r['batch'] or '未分批'}    ·    {r['date']}    ·    {len(ids)} 项选中" if r else '导入 CHI 工作站的 TXT 与配套 BIN，或开启目录监控。')
+        self.stats.config(text='',wraplength=850)
         if r:
             import json
             past=[json.loads(b) for b, in self.lab.db.execute('SELECT body FROM rev WHERE id=? ORDER BY rowid DESC',(r['id'],))]
@@ -211,7 +123,7 @@ class App(tk.Tk):
             try:
                 items=self.items()
                 d=items[0][1]
-                self.stats.config(text=summary(d))
+                self.stats.config(text='    ·    '.join(summary(d).splitlines()[1:]),wraplength=max(550,self.winfo_width()-330))
                 replace(self.header,d['header']+'\n\n'+str(r))
                 replace(self.table,d['cols']+'\n'+'\n'.join('\t'.join(map(str,a)) for a in d['rows'][:10000]))
                 self.points=[(a['name'],xy(b)) for a,b in items]
@@ -234,7 +146,9 @@ class App(tk.Tk):
         w,h=c.winfo_width(),c.winfo_height()
         self.dots=[]
         if not self.points:
-            c.create_text(w/2,h/2,text='等待可绘制的实验数据',fill=GRAY,font=(FONT,13))
+            c.create_image(w/2,h/2-38,image=self.logo)
+            c.create_text(w/2,h/2+10,text='此处将显示实验曲线' if not self.active else '暂无可绘制数据',fill=INK,font=(FONT,13,'bold'))
+            c.create_text(w/2,h/2+43,text='可按住 Ctrl 选择多组实验进行对比',fill=GRAY,font=(FONT,10))
             return
         x,y,_=self.points[0][1]
         allp=[p for n,(_,_,ps) in self.points for p in ps]
@@ -244,22 +158,27 @@ class App(tk.Tk):
         margin=(u-l)*.08 or .01
         l,u=l-margin,u+margin
         X=lambda t:90+(w-120)*(t-a)/(b-a or 1)
-        Y=lambda t:h-62-(h-116)*(t-l)/(u-l)
-        c.create_text(15,24,text=y,anchor='w',fill=INK,font=('Arial',11,'bold'))
-        c.create_text(w/2,h-16,text=x,fill=INK,font=('Arial',11,'bold'))
+        top=34 if h<230 else 54
+        bottom=42 if h<230 else 62
+        Y=lambda t:h-bottom-(h-top-bottom)*(t-l)/(u-l)
+        c.create_text(15,top-16,text=y,anchor='w',fill=INK,font=('Arial',11,'bold'))
+        c.create_text(w/2,h-11,text=x,fill=INK,font=('Arial',11,'bold'))
         for i in range(6):
             v=l+(u-l)*i/5
             t=a+(b-a)*i/5
             c.create_line(90,Y(v),w-30,Y(v),fill='#e5edf2')
+            if h<185 and i not in (0,3,5):
+                c.create_text(X(t),h-bottom+12,text=f'{t:.4g}',fill=GRAY)
+                continue
             c.create_text(82,Y(v),text=f'{v:.4g}',anchor='e',fill=GRAY)
-            c.create_text(X(t),h-43,text=f'{t:.4g}',fill=GRAY)
-        c.create_rectangle(90,54,w-30,h-62,outline=INK)
+            c.create_text(X(t),h-bottom+12,text=f'{t:.4g}',fill=GRAY)
+        c.create_line(90,top,90,h-bottom,w-30,h-bottom,fill='#93a2b8')
         for i,(name,(_,_,p)) in enumerate(self.points):
-            color=['#0072B2','#D55E00','#009E73','#B75593','#333333'][i%5]
+            color=['#414fde','#D55E00','#009E73','#B75593','#333333'][i%5]
             line=[(X(t),Y(v)) for t,v in p]
             c.create_line(*line,fill=color,width=2)
             self.dots.extend(zip(line,p,[name]*len(p)))
-            if i<3:
+            if i<(2 if h<230 else 3):
                 c.create_text(w-32,10+i*15,text=name[:28],anchor='e',fill=color)
     def hover(self,e):
         if self.dots:
@@ -290,11 +209,12 @@ class App(tk.Tk):
                         if ext=='txt':
                             r['method'],r['date']=s['method'],s['date']
             parents=[s['rev'] for s in siblings]
+        key=self.lab.save(r,parents)
         self.active=None
-        self.refresh(self.lab.save(r,parents))
+        self.refresh(key)
         self.statebar.set('已保存本地版本')
 
-    def ingest(self,paths):
+    def ingest(self,paths,monitored=False):
         errors=[]
         new=[]
         project=self.project.get().strip() or '我的课题'
@@ -303,12 +223,14 @@ class App(tk.Tk):
         self.lab.set('batch',batch)
         for p in paths:
             try:
-                h=self.lab.ingest(p,project,batch)
+                h=self.lab.ingest(p,project,batch,self.location if self.location in self.fs and not monitored else '')
                 if h:
                     new.append(h)
             except Exception as exc:
                 errors.append(f'{Path(p).name} · {exc}')
         if new:
+            if not monitored and self.location not in self.fs:
+                self.location='all'
             self.refresh(new[-1])
         self.statebar.set(f'归档 {len(new)} 个文件，跳过 {len(paths)-len(new)-len(errors)} 个重复文件，失败 {len(errors)} 个')
         return errors
@@ -357,7 +279,7 @@ class App(tk.Tk):
                     if count==3 and st.st_size:
                         ready.append(p)
                 if ready:
-                    err=self.ingest(ready)
+                    err=self.ingest(ready,True)
                     if err:
                         self.statebar.set('监控异常，修改文件后重试  '+err[0])
             except OSError as e:
@@ -526,5 +448,11 @@ class App(tk.Tk):
         msg.showerror('操作提示',str(value))
 
 if __name__=='__main__':
-    App().mainloop()
+    app=App()
+    if os.environ.get('ECHEMLAB_SMOKE'):
+        app.update()
+        Path(os.environ['ECHEMLAB_SMOKE']).write_text('ready '+str(len(app.byid)),encoding='utf8')
+        app.exit()
+    else:
+        app.mainloop()
 
