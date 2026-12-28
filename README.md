@@ -1,6 +1,8 @@
 # EchemLab · 电化学实验室
 
-Windows 个人版 0.2 · 实验资源管理器
+Windows 个人版 0.3 · 实验资源管理器
+
+新版按 Windows 主显示器 DPI 直接渲染，优先使用 Noto Sans SC，缺少时自动选择本机中文字体。调整系统缩放或更换主屏后请重新启动。
 
 双击 **EchemLab.exe** 启动。64 位 Windows，使用系统 .NET Framework 4.8。程序自带 Python 3.14 和 Tk，首次运行将文件释放到同级隐藏目录 .echem-runtime，程序所在目录及上一级需要可写。使用独立的实验库，默认位置为程序目录的上一级 EchemLabData。请保留原安装位置，以便继续打开原来的数据库。源代码方式仍可使用 Start.cmd。
 

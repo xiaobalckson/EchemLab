@@ -5,42 +5,9 @@ from pathlib import Path
 from collections import Counter
 import organize as org
 
-ACC='#414fde'
-INK='#192440'
-MUTE='#667491'
-BG='#f3f5fb'
-WHITE='#ffffff'
-FONT='Microsoft YaHei UI'
+import design as ui
+from design import ACC, INK, MUTE, BG, WHITE, SIDE, label, row, btn, px, face
 HERE=Path(__file__).parent
-
-def label(parent,text,size=10,bg=WHITE,fg=INK,bold=False,**kw):
-    return tk.Label(parent,text=text,font=(FONT,size,'bold' if bold else 'normal'),bg=bg,fg=fg,**kw)
-
-def row(p,bg=WHITE,**kw):
-    a=tk.Frame(p,bg=bg,height=kw.pop("height",0))
-    a.pack(fill='x',**kw)
-    return a
-
-def btn(p,text,cmd,primary=False,right=False):
-    import tkinter.font as font
-    ft=font.Font(family=FONT,size=10)
-    w=ft.measure(text)+24
-    h=ft.metrics('linespace')+16
-    b=tk.Canvas(p,width=w,height=h,bd=0,highlightthickness=0,bg=p.cget('bg'),cursor='hand2',takefocus=1)
-    idle=ACC if primary else '#edf0fa'
-    hover='#2c39be' if primary else '#dce3ff'
-    b.create_polygon(0,9,0,0,9,0,w-9,0,w,0,w,9,w,h-9,w,h,w-9,h,9,h,0,h,0,h-9,
-                     smooth=True,fill=idle,tags='surface')
-    b.create_text(w/2,h/2,text=text,font=ft,fill=WHITE if primary else '#354469')
-    b.ft=ft
-    b.bind('<Enter>',lambda e:b.itemconfigure('surface',fill=hover))
-    b.bind('<Leave>',lambda e:b.itemconfigure('surface',fill=idle))
-    b.bind('<ButtonRelease-1>',lambda e:cmd() if 0<=e.x<w and 0<=e.y<h else None)
-    b.bind('<Return>',lambda e:cmd())
-    b.bind('<FocusIn>',lambda e:b.itemconfigure('surface',outline=ACC))
-    b.bind('<FocusOut>',lambda e:b.itemconfigure('surface',outline=''))
-    b.pack(side='right' if right else 'left',padx=3)
-    return b
 
 def folder_icon(color):
     im=tk.PhotoImage(width=20,height=18)
@@ -61,56 +28,40 @@ class Explorer:
         self.trail=[]
         self.drag=None
         self.icons=[folder_icon(hexcode) for hexcode in ('#8d9bf0','#f3b64e','#52b5ab')]
-        style=ttk.Style(self)
-        style.theme_use('clam')
-        style.configure('.',font=(FONT,10))
-        style.configure('Treeview',rowheight=34,fieldbackground=WHITE,background=WHITE,
-                        foreground=INK,borderwidth=0,relief='flat')
-        style.configure('Nav.Treeview',rowheight=35,indent=16,background='#f7f8fd',fieldbackground='#f7f8fd')
-        style.configure('Treeview.Heading',background='#f7f9fe',foreground=MUTE,relief='flat',padding=(8,7))
-        style.map('Treeview',background=[('selected','#e5eaff')],foreground=[('selected','#2939c6')])
-        style.map('Treeview.Heading',background=[('active','#ebeffc')])
-        style.configure('TNotebook',borderwidth=0,background=WHITE)
-        style.configure('TNotebook.Tab',padding=(12,7),background=WHITE,foreground=MUTE,borderwidth=0)
-        style.map('TNotebook.Tab',background=[('selected','#e9edff')],foreground=[('selected',ACC)])
-        style.configure('TEntry',padding=5,bordercolor='#dce2f1',lightcolor=WHITE,darkcolor=WHITE)
-        style.configure('Vertical.TScrollbar',width=10,arrowsize=10,background='#dbe1f2',troughcolor=WHITE,borderwidth=0)
         top=row(self)
-        label(top,'',image=self.logo).pack(side='left',padx=(17,7),pady=8)
-        tk.Label(top,text='EchemLab',font=('Segoe UI',18,'bold'),bg=WHITE,fg=INK).pack(side='left')
-        label(top,'   /   实验数据库',11,WHITE,MUTE).pack(side='left')
+        label(top,'',image=self.logo).pack(side='left',padx=(px(17),px(9)),pady=px(10))
+        tk.Label(top,text='EchemLab',font=('Segoe UI Semibold',-px(22)),bg=WHITE,fg=INK).pack(side='left')
+        label(top,'    /    实验数据库',10,WHITE,MUTE).pack(side='left')
         self.status=label(top,'',9,WHITE,'#098273')
         self.status.pack(side='right',padx=20)
         btn(top,'同步设置',self.settings,right=True)
         btn(top,'立即同步',self.sync,right=True)
         row(self,'#e2e6f1',height=1)
         footer=row(self,BG,side='bottom',padx=17,pady=4)
-        label(footer,'v0.2    ·    本地优先',9,BG,MUTE).pack(side='right')
+        label(footer,'v0.3    ·    本地优先',9,BG,MUTE).pack(side='right')
         label(footer,'',9,BG,MUTE,textvariable=self.statebar,anchor='w').pack(fill='x')
-        side=tk.Frame(self,bg='#f7f8fd',width=220)
+        side=tk.Frame(self,bg=SIDE,width=px(220))
         side.pack(side='left',fill='y')
         side.pack_propagate(False)
         for title,action in [('  ⚙   导入项目与批次',self.import_settings),('  ↗   打开数据目录',lambda:os.startfile(self.lab.root)),
             ('  ↓   导出文件夹结构',self.export_structure),('  ◷   创建独立备份',self.backup)]:
-            tk.Button(side,text=title,command=action,anchor='w',bg='#f7f8fd',fg='#495778',activebackground='#e7edff',
-                      font=(FONT,10),bd=0,padx=14,pady=7,cursor='hand2').pack(fill='x',side='bottom')
+            tk.Button(side,text=title,command=action,anchor='w',bg=SIDE,fg='#495778',activebackground='#e7edff',
+                      font=face(),bd=0,padx=14,pady=7,cursor='hand2').pack(fill='x',side='bottom')
         row(side,'#e5eaf4',height=1,side='bottom',padx=16,pady=10)
-        line=row(side,'#f7f8fd',padx=12,pady=12)
-        label(line,'  资料库',10,'#f7f8fd',MUTE,True).pack(side='left')
+        line=row(side,SIDE,padx=12,pady=12)
+        label(line,'  资料库',10,SIDE,MUTE,True).pack(side='left')
         btn(line,'＋ 新建',self.new_folder,right=True)
         self.nav=ttk.Treeview(side,show='tree',style='Nav.Treeview',selectmode='browse')
-        self.nav.column('#0',width=175,minwidth=100)
-        navscroll=ttk.Scrollbar(side,command=self.nav.yview)
-        navscroll.pack(side='right',fill='y')
-        self.nav.config(yscrollcommand=navscroll.set)
-        self.nav.pack(fill='both',expand=True,padx=(6,0))
+        self.nav.column('#0',width=px(175),minwidth=100)
+        ui.scrollbar(side,self.nav)
+        self.nav.pack(fill='both',expand=True,padx=(px(8),px(8)))
         self.nav.bind('<<TreeviewSelect>>',self.nav_select)
         self.nav.bind('<Button-3>',self.nav_menu)
         self.nav.bind('<F2>',lambda e:self.rename_folder())
         self.nav.bind('<Control-v>',lambda e:self.move_here())
         self.nav.bind('<Delete>',lambda e:self.remove_folder())
         main=tk.Frame(self,bg=BG)
-        main.pack(fill='both',expand=True,padx=16)
+        main.pack(fill='both',expand=True,padx=px(16))
         line=row(main,BG,pady=11)
         btn(line,'←',self.back)
         btn(line,'↑',self.up)
@@ -122,14 +73,14 @@ class Explorer:
                             sashrelief='flat',opaqueresize=True)
         pane.pack(fill='both',expand=True)
         upper=tk.Frame(pane,bg=WHITE)
-        pane.add(upper,minsize=125,height=min(240,int(self.winfo_screenheight()*.20)),stretch='never')
+        pane.add(upper,minsize=px(115),height=min(px(230),int(self.winfo_screenheight()*.225)),stretch='never')
         bar=row(upper,padx=11,pady=9)
         self.count=label(bar,'',10,WHITE,MUTE,True)
         self.count.pack(side='left',padx=(3,12))
         btn(bar,'新建文件夹',self.new_folder)
         btn(bar,'移动到…',self.pick_folder)
         btn(bar,'取出原件',self.raw)
-        entry=ttk.Entry(bar,textvariable=self.search,width=21)
+        entry=ttk.Entry(bar,textvariable=self.search,width=17,font=face())
         entry.pack(side='right',padx=6)
         label(bar,'搜索',9,WHITE,MUTE).pack(side='right')
         self.bind('<Control-f>',lambda e:entry.focus_set())
@@ -139,11 +90,10 @@ class Explorer:
         self.titles=dict(zip(cols,['实验名称','方法','实验日期','项目','批次 / 电极','原件']))
         for k,w in zip(cols,[260,76,128,120,110,96]):
             self.tree.heading(k,text=self.titles[k],anchor='w',command=lambda k=k:self.sort(k))
-            self.tree.column(k,width=w,minwidth=60,stretch=True,anchor='w')
-        scroll=ttk.Scrollbar(upper,command=self.tree.yview)
-        scroll.pack(side='right',fill='y')
-        self.tree.config(yscrollcommand=scroll.set)
-        self.tree.pack(fill='both',expand=True,padx=(10,0))
+            self.tree.column(k,width=px(w),minwidth=px(58),stretch=True,anchor='w')
+        ui.scrollbar(upper,self.tree)
+        self.tree.pack(fill='both',expand=True,padx=(px(10),px(10)))
+        self.emptylist=label(self.tree,'还没有实验记录   ·   点击右上角「导入数据」开始',10,WHITE,MUTE)
         self.tree.tag_configure('alt',background='#fafbff')
         self.tree.bind('<<TreeviewSelect>>',self.show)
         self.tree.bind('<Button-3>',self.item_menu)
@@ -156,24 +106,26 @@ class Explorer:
         self.bind('<Alt-Up>',lambda e:self.up())
         self.bind('<Alt-Left>',lambda e:self.back())
         card=tk.Frame(pane,bg=WHITE)
-        pane.add(card,minsize=280,stretch='always')
-        head=row(card,padx=12,pady=(10,2))
+        pane.add(card,minsize=px(258),stretch='always')
+        head=row(card,padx=px(14),pady=(px(12),px(3)))
+        self.actions=tk.Frame(head,bg=WHITE)
+        self.actions.pack(side='right')
         for title,fn in [('发送至 Origin',self.origin),('GPT 分析',self.ai),('实验报告',self.report),
                          ('导出 CSV',self.csv),('标准曲线',self.fit)]:
-            btn(head,title,fn,title=='发送至 Origin',True)
+            btn(self.actions,title,fn,title=='发送至 Origin',True)
         self.name=label(head,'',12,WHITE,INK,True,anchor='w')
         self.name.pack(fill='x',expand=True)
         self.meta=label(card,'',9,WHITE,MUTE,anchor='w')
-        self.meta.pack(fill='x',padx=14,pady=(1,9))
+        self.meta.pack(fill='x',padx=px(14),pady=(1,9))
         self.nb=ttk.Notebook(card)
-        self.nb.pack(fill='both',expand=True,padx=12,pady=(0,8))
+        self.nb.pack(fill='both',expand=True,padx=px(14),pady=(0,8))
         tabs=[]
         for title in ('曲线预览','实验记录','工作站参数','采样数据','分析结果','历史版本'):
             tab=tk.Frame(self.nb,bg=WHITE)
             self.nb.add(tab,text=title)
             tabs.append(tab)
         self.stats=label(tabs[0],'',9,'#f6f8ff','#454f79',justify='left',anchor='w',padx=12,pady=5)
-        self.stats.pack(fill='x',pady=(7,0))
+        self.stats.pack(fill='x',pady=(8,0))
         self.canvas=tk.Canvas(tabs[0],bg=WHITE,highlightthickness=0,height=100)
         self.canvas.pack(fill='both',expand=True)
         self.canvas.bind('<Configure>',self.draw)
@@ -437,5 +389,10 @@ class Explorer:
         for n,(h,values) in enumerate(rows):
             self.tree.insert('','end',iid=h,values=values,tags=('alt',) if n%2 else ())
         self.count.config(text=f'{len(rows)} 项')
+        self.emptylist.place_forget()
+        if not rows:
+            hint='没有匹配的记录' if self.search.get() else ('当前文件夹为空' if recs else '还没有实验记录   ·   点击右上角「导入数据」开始')
+            self.emptylist.config(text=hint)
+            self.emptylist.place(relx=.5,rely=.63,anchor='center')
 
 

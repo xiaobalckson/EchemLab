@@ -11,10 +11,12 @@ from lab import Lab, xy, summary, fit, export_csv
 import connect
 
 HOME=Path(os.getenv('ECHEMLAB_HOME',Path(__file__).resolve().parent.parent/'EchemLabData'))
-from explorer import Explorer, label, row, btn, ACC as GREEN, INK, MUTE as GRAY, BG, WHITE, FONT
+import design as ui
+from explorer import Explorer
+from design import label, row, btn, ACC as GREEN, INK, MUTE as GRAY, BG, WHITE, px, face
 
 def textview(p):
-    a=tk.Text(p,relief='flat',wrap='word',font=(FONT,10),padx=14,pady=10,fg=INK,undo=True,height=5)
+    a=tk.Text(p,relief='flat',wrap='word',font=face(),padx=14,pady=10,fg=INK,undo=True,height=5)
     a.pack(fill='both',expand=True)
     return a
 
@@ -26,10 +28,12 @@ def replace(w,s):
 
 class App(Explorer,tk.Tk):
     def __init__(self):
+        ui.enable_dpi()
         super().__init__()
+        ui.init(self)
         self.title('EchemLab   /   电化学实验室')
-        self.geometry(f'{min(1440,self.winfo_screenwidth()-32)}x{min(925,self.winfo_screenheight()-85)}')
-        self.minsize(1020,650)
+        self.geometry(f'{min(px(1440),self.winfo_screenwidth()-px(32))}x{min(px(925),self.winfo_screenheight()-px(85))}')
+        self.minsize(min(px(1020),self.winfo_screenwidth()-16),min(px(650),self.winfo_screenheight()-px(70)))
         self.configure(bg=BG)
         self.lab=Lab(HOME)
         self.tasks=queue.Queue()
@@ -112,10 +116,18 @@ class App(Explorer,tk.Tk):
         self.hint.config(text='文件名候选浓度（需核对）  '+((r['hint']+' mM') if r and r['hint'] else '—'))
         for w in (self.header,self.table,self.analysis,self.history):
             replace(w,'')
-        self.name.config(text=r['name'] if r else '开始第一组实验')
+        if r and not self.actions.winfo_manager():
+            self.actions.pack(side='right',before=self.name)
+        elif not r:
+            self.actions.pack_forget()
+        self.name.config(text=r['name'] if r else '实验详情')
         folder=self.labels.get(r.get('group'),'未分类') if r else ''
-        self.meta.config(text=f"{folder}    /    {r['project']}  /  {r['batch'] or '未分批'}    ·    {r['date']}    ·    {len(ids)} 项选中" if r else '导入 CHI 工作站的 TXT 与配套 BIN，或开启目录监控。')
-        self.stats.config(text='',wraplength=850)
+        self.meta.config(text=f"{folder}    /    {r['project']}  /  {r['batch'] or '未分批'}    ·    {r['date']}    ·    {len(ids)} 项选中" if r else '选中实验后，在这里查看曲线、记录和分析结果。')
+        self.stats.config(text='',wraplength=px(850))
+        if r and not self.stats.winfo_manager():
+            self.stats.pack(fill='x',before=self.canvas,pady=(8,0))
+        elif not r:
+            self.stats.pack_forget()
         if r:
             import json
             past=[json.loads(b) for b, in self.lab.db.execute('SELECT body FROM rev WHERE id=? ORDER BY rowid DESC',(r['id'],))]
@@ -123,7 +135,7 @@ class App(Explorer,tk.Tk):
             try:
                 items=self.items()
                 d=items[0][1]
-                self.stats.config(text='    ·    '.join(summary(d).splitlines()[1:]),wraplength=max(550,self.winfo_width()-330))
+                self.stats.config(text='    ·    '.join(summary(d).splitlines()[1:]),wraplength=max(550,self.winfo_width()-px(320)))
                 replace(self.header,d['header']+'\n\n'+str(r))
                 replace(self.table,d['cols']+'\n'+'\n'.join('\t'.join(map(str,a)) for a in d['rows'][:10000]))
                 self.points=[(a['name'],xy(b)) for a,b in items]
@@ -146,9 +158,10 @@ class App(Explorer,tk.Tk):
         w,h=c.winfo_width(),c.winfo_height()
         self.dots=[]
         if not self.points:
-            c.create_image(w/2,h/2-38,image=self.logo)
-            c.create_text(w/2,h/2+10,text='此处将显示实验曲线' if not self.active else '暂无可绘制数据',fill=INK,font=(FONT,13,'bold'))
-            c.create_text(w/2,h/2+43,text='可按住 Ctrl 选择多组实验进行对比',fill=GRAY,font=(FONT,10))
+            if h>px(150):
+                c.create_image(w/2,h/2-px(39),image=self.logo)
+            c.create_text(w/2,h/2+px(7),text='等待实验数据' if not self.active else '暂无可绘制数据',fill=INK,font=face(13,True))
+            c.create_text(w/2,h/2+px(37),text='可按住 Ctrl 选择多组实验进行对比',fill=GRAY,font=face())
             return
         x,y,_=self.points[0][1]
         allp=[p for n,(_,_,ps) in self.points for p in ps]
@@ -158,28 +171,28 @@ class App(Explorer,tk.Tk):
         margin=(u-l)*.08 or .01
         l,u=l-margin,u+margin
         X=lambda t:90+(w-120)*(t-a)/(b-a or 1)
-        top=34 if h<230 else 54
-        bottom=42 if h<230 else 62
+        top=px(30) if h<px(230) else px(50)
+        bottom=px(42) if h<px(230) else px(58)
         Y=lambda t:h-bottom-(h-top-bottom)*(t-l)/(u-l)
-        c.create_text(15,top-16,text=y,anchor='w',fill=INK,font=('Arial',11,'bold'))
-        c.create_text(w/2,h-11,text=x,fill=INK,font=('Arial',11,'bold'))
+        c.create_text(15,top-16,text=y,anchor='w',fill=INK,font=(ui.LATIN,-px(14)))
+        c.create_text(w/2,h-px(11),text=x,fill=INK,font=(ui.LATIN,-px(14)))
         for i in range(6):
             v=l+(u-l)*i/5
             t=a+(b-a)*i/5
             c.create_line(90,Y(v),w-30,Y(v),fill='#e5edf2')
-            if h<185 and i not in (0,3,5):
-                c.create_text(X(t),h-bottom+12,text=f'{t:.4g}',fill=GRAY)
+            if h<px(185) and i not in (0,3,5):
+                c.create_text(X(t),h-bottom+px(12),text=f'{t:.4g}',fill=GRAY,font=(ui.LATIN,-px(12.5)))
                 continue
-            c.create_text(82,Y(v),text=f'{v:.4g}',anchor='e',fill=GRAY)
-            c.create_text(X(t),h-bottom+12,text=f'{t:.4g}',fill=GRAY)
+            c.create_text(82,Y(v),text=f'{v:.4g}',anchor='e',fill=GRAY,font=(ui.LATIN,-px(12.5)))
+            c.create_text(X(t),h-bottom+px(12),text=f'{t:.4g}',fill=GRAY,font=(ui.LATIN,-px(12.5)))
         c.create_line(90,top,90,h-bottom,w-30,h-bottom,fill='#93a2b8')
         for i,(name,(_,_,p)) in enumerate(self.points):
             color=['#414fde','#D55E00','#009E73','#B75593','#333333'][i%5]
             line=[(X(t),Y(v)) for t,v in p]
-            c.create_line(*line,fill=color,width=2)
+            c.create_line(*line,fill=color,width=px(2))
             self.dots.extend(zip(line,p,[name]*len(p)))
-            if i<(2 if h<230 else 3):
-                c.create_text(w-32,10+i*15,text=name[:28],anchor='e',fill=color)
+            if i<(1 if h<px(230) else 2):
+                c.create_text(w-32,px(12+i*18),text=name[:28],anchor='e',fill=color)
     def hover(self,e):
         if self.dots:
             _,(x,y),n=min(self.dots,key=lambda t:(t[0][0]-e.x)**2+(t[0][1]-e.y)**2)
@@ -304,7 +317,7 @@ class App(Explorer,tk.Tk):
     def settings(self):
         w=tk.Toplevel(self)
         w.title('同步与外部工具')
-        w.geometry('640x525')
+        w.geometry(f'{px(640)}x{min(px(535),self.winfo_screenheight()-px(80))}')
         w.configure(bg=WHITE)
         w.grab_set()
         label(w,'同步范围为全部原件、实验记录及历史版本。',11,WHITE,INK,True).pack(pady=15)
@@ -333,6 +346,8 @@ class App(Explorer,tk.Tk):
             w.destroy()
             self.refresh()
         btn(row(w,padx=24),'保存设置',apply,True)
+        w.update_idletasks()
+        w.geometry(f'{px(640)}x{min(w.winfo_reqheight()+px(18),self.winfo_screenheight()-px(65))}')
 
     def sync(self):
         mode=self.lab.get('backend')
@@ -411,7 +426,7 @@ class App(Explorer,tk.Tk):
         items=self.items()
         w=tk.Toplevel(self)
         w.title('预览并编辑发送到 OpenAI API 的全部实验摘要')
-        w.geometry('740x480')
+        w.geometry(f'{px(740)}x{px(480)}')
         label(w,'仅在点击发送后调用 API，可能产生费用。请检查并移除敏感信息。').pack(fill='x')
         t=textview(w)
         t.insert('1.0','请形成实验总结、异常分析和后续建议。\n\n'+'\n\n'.join(
@@ -451,7 +466,7 @@ if __name__=='__main__':
     app=App()
     if os.environ.get('ECHEMLAB_SMOKE'):
         app.update()
-        Path(os.environ['ECHEMLAB_SMOKE']).write_text('ready '+str(len(app.byid)),encoding='utf8')
+        Path(os.environ['ECHEMLAB_SMOKE']).write_text('ready '+str(len(app.byid))+' dpi='+str(ui.SCALE)+' font='+ui.FONT+' width='+str(app.winfo_screenwidth()),encoding='utf8')
         app.exit()
     else:
         app.mainloop()
