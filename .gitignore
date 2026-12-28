@@ -1,0 +1,10 @@
+*
+!/.gitignore
+!/app.py
+!/lab.py
+!/connect.py
+!/test_lab.py
+!/README.md
+!/Start.cmd
+!/requirements-optional.txt
+
